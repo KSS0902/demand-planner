@@ -1,0 +1,57 @@
+# Starts everything with:  docker compose up --build
+# Then open http://localhost:8080
+name: demand-planner
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: demand_planner
+      MYSQL_USER: demand_planner
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Copy .env.example to .env and set a password}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes" # nobody needs root here
+    volumes:
+      - db-data:/var/lib/mysql
+    ports:
+      - "127.0.0.1:3307:3306" # for MySQL Workbench; 3307 avoids a MySQL already on this computer
+    healthcheck:
+      # 127.0.0.1, not localhost: MySQL only answers there once its first-time setup is done.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  ml:
+    build: ./ml
+    volumes:
+      - ./ml/data:/app/data:ro   # weekly.pkl and clean.csv, made by the notebooks
+      - ./ml/models:/app/models  # saved models stay on your computer
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development # turns on the demo accounts; don't use this on a public server
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true" # see the visitor's address, not the web container's
+      MySql__Server: db
+      MySql__Password: ${MYSQL_PASSWORD}
+      ForecastUrl: http://ml:8002
+      TZ: ${TZ:-Asia/Kolkata} # the scheduled jobs use this time zone
+    depends_on:
+      db:
+        condition: service_healthy
+      ml:
+        condition: service_started
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:8080:80" # this computer only
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  db-data:

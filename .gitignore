@@ -1,0 +1,17 @@
+bin/
+obj/
+node_modules/
+dist/
+*.db
+*.db-shm
+*.db-wal
+ml/data/
+.ipynb_checkpoints/
+__pycache__/
+.pytest_cache/
+.venv/
+.vs/
+.vscode/
+ml/models/*
+!ml/models/.gitkeep
+.env
